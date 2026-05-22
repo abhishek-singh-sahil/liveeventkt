@@ -1,29 +1,34 @@
-const nodemailer = require("nodemailer")
-const dotenv = require("dotenv")
-const QRCode = require("qrcode")
+const nodemailer = require("nodemailer");
+const dotenv = require("dotenv");
+const QRCode = require("qrcode");
 
-dotenv.config()
+dotenv.config();
+
 // =========================
-// 🚀 TRANSPORTER
+// 🚀 BREVO SMTP TRANSPORTER
 // =========================
 const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
+  host: "smtp-relay.brevo.com",
+  port: 587,
+  secure: false,
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
+    user: process.env.BREVO_USER,
+    pass: process.env.BREVO_PASS,
   },
 });
+
+// =========================
+// ✅ VERIFY CONNECTION
+// =========================
 transporter.verify((error, success) => {
   if (error) {
     console.log("❌ Mail Error:", error);
   } else {
-    console.log("✅ Mail Server Ready");
+    console.log("✅ Brevo Mail Server Ready");
   }
 });
 
-exports.transporter = transporter; // 👈 ADD THIS LINE
+exports.transporter = transporter;
 
 // =========================
 // 🎨 PROFESSIONAL TEMPLATE
@@ -73,7 +78,7 @@ const baseTemplate = (content) => `
     </tr>
   </table>
 </div>
-`
+`;
 
 // =========================
 // 🔐 OTP EMAIL
@@ -106,15 +111,15 @@ exports.sendOtpMail = async (receiverEmail, otp, purpose) => {
     <p style="font-size:12px;color:#9ca3af;">
       If you did not request this, please ignore this email.
     </p>
-  `)
+  `);
 
   await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.EMAIL_USER}>`,
+    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
     to: receiverEmail,
     subject: `Verification Code`,
-    html
-  })
-}
+    html,
+  });
+};
 
 // =========================
 // 🎟 BOOKING CONFIRMATION
@@ -122,7 +127,7 @@ exports.sendOtpMail = async (receiverEmail, otp, purpose) => {
 exports.sendBookingMail = async (email, event, userName) => {
   const qrData = await QRCode.toDataURL(
     `Event: ${event.title} | ID: ${event._id}`
-  )
+  );
 
   const html = baseTemplate(`
     <p>Hello <b>${userName}</b>,</p>
@@ -142,15 +147,15 @@ exports.sendBookingMail = async (email, event, userName) => {
     <p style="font-size:13px;color:#6b7280;">
       Please present this QR code at the venue.
     </p>
-  `)
+  `);
 
   await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.EMAIL_USER}>`,
+    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
     to: email,
     subject: `Booking Confirmation - ${event.title}`,
-    html
-  })
-}
+    html,
+  });
+};
 
 // =========================
 // ❌ CANCEL EMAIL
@@ -164,18 +169,18 @@ exports.sendCancelMail = async (email, event, userName) => {
     <p style="font-size:13px;color:#6b7280;">
       If this was not initiated by you, please contact support immediately.
     </p>
-  `)
+  `);
 
   await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.EMAIL_USER}>`,
+    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
     to: email,
     subject: `Booking Cancelled`,
-    html
-  })
-}
+    html,
+  });
+};
 
 // =========================
-// 📩 CONTACT FORM AUTO-REPLY (NEW FEATURE)
+// 📩 CONTACT FORM AUTO-REPLY
 // =========================
 exports.sendContactAutoReply = async (email, name) => {
   const html = baseTemplate(`
@@ -188,22 +193,27 @@ exports.sendContactAutoReply = async (email, name) => {
     <p style="font-size:13px;color:#6b7280;">
       We appreciate your patience.
     </p>
-  `)
+  `);
 
   await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.EMAIL_USER}>`,
+    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
     to: email,
     subject: `We’ve received your message`,
-    html
-  })
-}
-
-// ... (keep all your existing transporter and template code) ...
+    html,
+  });
+};
 
 // =========================
 // 📩 ALERT ADMIN OF NEW CONTACT
 // =========================
-exports.sendAdminNotification = async (firstName, lastName, email, phone, website, message) => {
+exports.sendAdminNotification = async (
+  firstName,
+  lastName,
+  email,
+  phone,
+  website,
+  message
+) => {
   const html = baseTemplate(`
     <p>You have received a new message from the contact form.</p>
     
@@ -221,10 +231,10 @@ exports.sendAdminNotification = async (firstName, lastName, email, phone, websit
   `);
 
   await transporter.sendMail({
-    from: `"LiveEventkt System" <${process.env.EMAIL_USER}>`,
-    to: process.env.EMAIL_USER, // Sends the email to yourself
+    from: `"LiveEventkt System" <${process.env.BREVO_USER}>`,
+    to: process.env.BREVO_USER,
     subject: `New Contact Form Submission from ${firstName || "a user"}`,
-    html
+    html,
   });
 };
 
@@ -262,9 +272,9 @@ exports.sendPasswordResetMail = async (email, otp, name) => {
   `);
 
   await transporter.sendMail({
-    from: `"LiveEventkt Security" <${process.env.EMAIL_USER}>`,
+    from: `"LiveEventkt Security" <${process.env.BREVO_USER}>`,
     to: email,
     subject: `Password Reset Verification Code`,
-    html
+    html,
   });
 };
