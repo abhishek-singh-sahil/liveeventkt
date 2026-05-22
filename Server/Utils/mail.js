@@ -1,18 +1,8 @@
 const dotenv = require("dotenv");
 const QRCode = require("qrcode");
-const brevo = require("@getbrevo/brevo");
+const axios = require("axios");
 
 dotenv.config();
-
-// =========================
-// 🚀 BREVO API CONFIG
-// =========================
-const apiInstance = new brevo.TransactionalEmailsApi();
-
-apiInstance.setApiKey(
-  brevo.TransactionalEmailsApiApiKeys.apiKey,
-  process.env.BREVO_API_KEY
-);
 
 // =========================
 // 🎨 PROFESSIONAL TEMPLATE
@@ -72,21 +62,31 @@ const sendMail = async ({ to, subject, html }) => {
 
     console.log("🚀 Sending Mail To:", to);
 
-    const response = await apiInstance.sendTransacEmail({
-      sender: {
-        email: process.env.MAIL_SENDER,
-        name: "LiveEventkt",
-      },
-
-      to: [
-        {
-          email: to,
+    const response = await axios.post(
+      "https://api.brevo.com/v3/smtp/email",
+      {
+        sender: {
+          email: process.env.MAIL_SENDER,
+          name: "LiveEventkt",
         },
-      ],
 
-      subject,
-      htmlContent: html,
-    });
+        to: [
+          {
+            email: to,
+          },
+        ],
+
+        subject,
+        htmlContent: html,
+      },
+      {
+        headers: {
+          accept: "application/json",
+          "api-key": process.env.BREVO_API_KEY,
+          "content-type": "application/json",
+        },
+      }
+    );
 
     console.log("✅ Mail Sent Successfully");
 
@@ -94,7 +94,10 @@ const sendMail = async ({ to, subject, html }) => {
 
   } catch (err) {
 
-    console.log("❌ Mail Error:", err?.response?.body || err.message);
+    console.log(
+      "❌ Mail Error:",
+      err?.response?.data || err.message
+    );
 
     return false;
   }
