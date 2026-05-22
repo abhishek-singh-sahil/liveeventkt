@@ -11,10 +11,15 @@ const transporter = nodemailer.createTransport({
   host: "smtp-relay.brevo.com",
   port: 587,
   secure: false,
+
   auth: {
     user: process.env.BREVO_USER,
     pass: process.env.BREVO_PASS,
   },
+
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 10000,
 });
 
 // =========================
@@ -84,127 +89,181 @@ const baseTemplate = (content) => `
 // 🔐 OTP EMAIL
 // =========================
 exports.sendOtpMail = async (receiverEmail, otp, purpose) => {
-  const html = baseTemplate(`
-    <p>Hello,</p>
+  try {
 
-    <p>Please use the verification code below to complete your <b>${purpose.replace("_"," ")}</b> process.</p>
+    console.log("🚀 Sending OTP mail...");
 
-    <div style="text-align:center;margin:30px 0;">
-      <span style="
-        font-size:26px;
-        letter-spacing:6px;
-        font-weight:bold;
-        color:#111;
-        padding:12px 20px;
-        border:1px solid #e5e7eb;
-        border-radius:6px;
-        display:inline-block;
-      ">
-        ${otp}
-      </span>
-    </div>
+    const html = baseTemplate(`
+      <p>Hello,</p>
 
-    <p style="font-size:13px;color:#6b7280;">
-      This code is valid for 5 minutes.
-    </p>
+      <p>Please use the verification code below to complete your <b>${purpose.replace("_"," ")}</b> process.</p>
 
-    <p style="font-size:12px;color:#9ca3af;">
-      If you did not request this, please ignore this email.
-    </p>
-  `);
+      <div style="text-align:center;margin:30px 0;">
+        <span style="
+          font-size:26px;
+          letter-spacing:6px;
+          font-weight:bold;
+          color:#111;
+          padding:12px 20px;
+          border:1px solid #e5e7eb;
+          border-radius:6px;
+          display:inline-block;
+        ">
+          ${otp}
+        </span>
+      </div>
 
-  await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
-    to: receiverEmail,
-    subject: `Verification Code`,
-    html,
-  });
+      <p style="font-size:13px;color:#6b7280;">
+        This code is valid for 5 minutes.
+      </p>
+
+      <p style="font-size:12px;color:#9ca3af;">
+        If you did not request this, please ignore this email.
+      </p>
+    `);
+
+    const info = await transporter.sendMail({
+      from: `"LiveEventkt" <${process.env.MAIL_SENDER}>`,
+      to: receiverEmail,
+      subject: `Verification Code`,
+      html,
+    });
+
+    console.log("✅ OTP Mail Sent:", info.messageId);
+
+    return true;
+
+  } catch (err) {
+
+    console.log("❌ OTP Mail Error:", err.message);
+
+    return false;
+  }
 };
 
 // =========================
 // 🎟 BOOKING CONFIRMATION
 // =========================
 exports.sendBookingMail = async (email, event, userName) => {
-  const qrData = await QRCode.toDataURL(
-    `Event: ${event.title} | ID: ${event._id}`
-  );
+  try {
 
-  const html = baseTemplate(`
-    <p>Hello <b>${userName}</b>,</p>
+    const qrData = await QRCode.toDataURL(
+      `Event: ${event.title} | ID: ${event._id}`
+    );
 
-    <p>Your booking has been successfully confirmed.</p>
+    const html = baseTemplate(`
+      <p>Hello <b>${userName}</b>,</p>
 
-    <div style="margin:20px 0;">
-      <strong>${event.title}</strong><br/>
-      📍 ${event.location}<br/>
-      📅 ${new Date(event.date).toDateString()}
-    </div>
+      <p>Your booking has been successfully confirmed.</p>
 
-    <div style="text-align:center;margin:20px 0;">
-      <img src="${qrData}" width="140" style="border:1px solid #e5e7eb;padding:10px;border-radius:6px;" />
-    </div>
+      <div style="margin:20px 0;">
+        <strong>${event.title}</strong><br/>
+        📍 ${event.location}<br/>
+        📅 ${new Date(event.date).toDateString()}
+      </div>
 
-    <p style="font-size:13px;color:#6b7280;">
-      Please present this QR code at the venue.
-    </p>
-  `);
+      <div style="text-align:center;margin:20px 0;">
+        <img src="${qrData}" width="140" style="border:1px solid #e5e7eb;padding:10px;border-radius:6px;" />
+      </div>
 
-  await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
-    to: email,
-    subject: `Booking Confirmation - ${event.title}`,
-    html,
-  });
+      <p style="font-size:13px;color:#6b7280;">
+        Please present this QR code at the venue.
+      </p>
+    `);
+
+    const info = await transporter.sendMail({
+      from: `"LiveEventkt" <${process.env.MAIL_SENDER}>`,
+      to: email,
+      subject: `Booking Confirmation - ${event.title}`,
+      html,
+    });
+
+    console.log("✅ Booking Mail Sent:", info.messageId);
+
+    return true;
+
+  } catch (err) {
+
+    console.log("❌ Booking Mail Error:", err.message);
+
+    return false;
+  }
 };
 
 // =========================
 // ❌ CANCEL EMAIL
 // =========================
 exports.sendCancelMail = async (email, event, userName) => {
-  const html = baseTemplate(`
-    <p>Hello <b>${userName}</b>,</p>
+  try {
 
-    <p>Your booking for <b>${event.title}</b> has been successfully cancelled.</p>
+    const html = baseTemplate(`
+      <p>Hello <b>${userName}</b>,</p>
 
-    <p style="font-size:13px;color:#6b7280;">
-      If this was not initiated by you, please contact support immediately.
-    </p>
-  `);
+      <p>Your booking for <b>${event.title}</b> has been successfully cancelled.</p>
 
-  await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
-    to: email,
-    subject: `Booking Cancelled`,
-    html,
-  });
+      <p style="font-size:13px;color:#6b7280;">
+        If this was not initiated by you, please contact support immediately.
+      </p>
+    `);
+
+    const info = await transporter.sendMail({
+      from: `"LiveEventkt" <${process.env.MAIL_SENDER}>`,
+      to: email,
+      subject: `Booking Cancelled`,
+      html,
+    });
+
+    console.log("✅ Cancel Mail Sent:", info.messageId);
+
+    return true;
+
+  } catch (err) {
+
+    console.log("❌ Cancel Mail Error:", err.message);
+
+    return false;
+  }
 };
 
 // =========================
 // 📩 CONTACT FORM AUTO-REPLY
 // =========================
 exports.sendContactAutoReply = async (email, name) => {
-  const html = baseTemplate(`
-    <p>Hello ${name || "there"},</p>
+  try {
 
-    <p>Thank you for reaching out to LiveEventkt.</p>
+    const html = baseTemplate(`
+      <p>Hello ${name || "there"},</p>
 
-    <p>We have received your message and our team will get back to you shortly.</p>
+      <p>Thank you for reaching out to LiveEventkt.</p>
 
-    <p style="font-size:13px;color:#6b7280;">
-      We appreciate your patience.
-    </p>
-  `);
+      <p>We have received your message and our team will get back to you shortly.</p>
 
-  await transporter.sendMail({
-    from: `"LiveEventkt" <${process.env.BREVO_USER}>`,
-    to: email,
-    subject: `We’ve received your message`,
-    html,
-  });
+      <p style="font-size:13px;color:#6b7280;">
+        We appreciate your patience.
+      </p>
+    `);
+
+    const info = await transporter.sendMail({
+      from: `"LiveEventkt" <${process.env.MAIL_SENDER}>`,
+      to: email,
+      subject: `We’ve received your message`,
+      html,
+    });
+
+    console.log("✅ Auto Reply Sent:", info.messageId);
+
+    return true;
+
+  } catch (err) {
+
+    console.log("❌ Auto Reply Error:", err.message);
+
+    return false;
+  }
 };
 
 // =========================
-// 📩 ALERT ADMIN OF NEW CONTACT
+// 📩 ADMIN NOTIFICATION
 // =========================
 exports.sendAdminNotification = async (
   firstName,
@@ -214,67 +273,94 @@ exports.sendAdminNotification = async (
   website,
   message
 ) => {
-  const html = baseTemplate(`
-    <p>You have received a new message from the contact form.</p>
-    
-    <div style="background-color: #ffffff; border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px; margin-top: 15px;">
-      <p style="margin: 5px 0;"><b>Name:</b> ${firstName || ""} ${lastName || ""}</p>
-      <p style="margin: 5px 0;"><b>Email:</b> <a href="mailto:${email}" style="color: #7c3aed;">${email}</a></p>
-      <p style="margin: 5px 0;"><b>Phone:</b> ${phone || "N/A"}</p>
-      <p style="margin: 5px 0;"><b>Website:</b> ${website || "N/A"}</p>
-    </div>
+  try {
 
-    <h3 style="margin-top: 20px; color: #111; font-size: 16px;">Message:</h3>
-    <div style="background-color: #f9fafb; border-left: 4px solid #7c3aed; padding: 15px; border-radius: 4px; color: #374151; white-space: pre-wrap;">
-      ${message}
-    </div>
-  `);
+    const html = baseTemplate(`
+      <p>You have received a new message from the contact form.</p>
+      
+      <div style="background-color: #ffffff; border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px; margin-top: 15px;">
+        <p><b>Name:</b> ${firstName || ""} ${lastName || ""}</p>
+        <p><b>Email:</b> ${email}</p>
+        <p><b>Phone:</b> ${phone || "N/A"}</p>
+        <p><b>Website:</b> ${website || "N/A"}</p>
+      </div>
 
-  await transporter.sendMail({
-    from: `"LiveEventkt System" <${process.env.BREVO_USER}>`,
-    to: process.env.BREVO_USER,
-    subject: `New Contact Form Submission from ${firstName || "a user"}`,
-    html,
-  });
+      <h3 style="margin-top:20px;">Message:</h3>
+
+      <div style="background:#f9fafb;padding:15px;border-left:4px solid #7c3aed;">
+        ${message}
+      </div>
+    `);
+
+    const info = await transporter.sendMail({
+      from: `"LiveEventkt System" <${process.env.MAIL_SENDER}>`,
+      to: process.env.MAIL_SENDER,
+      subject: `New Contact Form Submission`,
+      html,
+    });
+
+    console.log("✅ Admin Notification Sent:", info.messageId);
+
+    return true;
+
+  } catch (err) {
+
+    console.log("❌ Admin Notification Error:", err.message);
+
+    return false;
+  }
 };
 
 // =========================
 // 🔑 PASSWORD RESET OTP
 // =========================
 exports.sendPasswordResetMail = async (email, otp, name) => {
-  const html = baseTemplate(`
-    <p>Hello ${name || ""},</p>
+  try {
 
-    <p>We received a request to reset your password. Please use the verification code below to securely set a new password.</p>
+    const html = baseTemplate(`
+      <p>Hello ${name || ""},</p>
 
-    <div style="text-align:center;margin:30px 0;">
-      <span style="
-        font-size:26px;
-        letter-spacing:6px;
-        font-weight:bold;
-        color:#111;
-        padding:12px 20px;
-        border:1px solid #e5e7eb;
-        border-radius:6px;
-        display:inline-block;
-      ">
-        ${otp}
-      </span>
-    </div>
+      <p>We received a request to reset your password. Please use the verification code below to securely set a new password.</p>
 
-    <p style="font-size:13px;color:#6b7280;">
-      This code will expire in 10 minutes.
-    </p>
+      <div style="text-align:center;margin:30px 0;">
+        <span style="
+          font-size:26px;
+          letter-spacing:6px;
+          font-weight:bold;
+          color:#111;
+          padding:12px 20px;
+          border:1px solid #e5e7eb;
+          border-radius:6px;
+          display:inline-block;
+        ">
+          ${otp}
+        </span>
+      </div>
 
-    <p style="font-size:12px;color:#9ca3af;">
-      If you did not request a password reset, please ignore this email or contact support if you have concerns.
-    </p>
-  `);
+      <p style="font-size:13px;color:#6b7280;">
+        This code will expire in 10 minutes.
+      </p>
 
-  await transporter.sendMail({
-    from: `"LiveEventkt Security" <${process.env.BREVO_USER}>`,
-    to: email,
-    subject: `Password Reset Verification Code`,
-    html,
-  });
+      <p style="font-size:12px;color:#9ca3af;">
+        If you did not request a password reset, please ignore this email.
+      </p>
+    `);
+
+    const info = await transporter.sendMail({
+      from: `"LiveEventkt Security" <${process.env.MAIL_SENDER}>`,
+      to: email,
+      subject: `Password Reset Verification Code`,
+      html,
+    });
+
+    console.log("✅ Password Reset Mail Sent:", info.messageId);
+
+    return true;
+
+  } catch (err) {
+
+    console.log("❌ Password Reset Mail Error:", err.message);
+
+    return false;
+  }
 };
